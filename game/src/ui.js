@@ -56,12 +56,22 @@ function blink(t, period = 1.1) {
 
 /** Title screen. info: { t, seed, upgrades, deepBest, deepUnlocked } */
 export function drawTitle(ctx, w, h, info) {
-  dimScreen(ctx, w, h, 0.55);
+  dimScreen(ctx, w, h, 0.62);
   const cx = w / 2;
-  text(ctx, 'K E P L E R   D R I F T', cx, h * 0.24, Math.min(52, w * 0.055), C.cyan, 'center', 'bold');
-  text(ctx, 'a deep-survey run · the signal is still out there', cx, h * 0.24 + 34, 15, C.dim, 'center');
 
-  const py = h * 0.42;
+  // Big readable masthead.
+  text(ctx, 'K E P L E R   D R I F T', cx, h * 0.2, Math.min(64, w * 0.068), C.cyan, 'center', 'bold');
+  text(ctx, 'a deep-survey run · the signal is still out there', cx, h * 0.2 + 36, 15, C.dim, 'center');
+
+  // Mission brief: the objective stated plainly, in a framed block.
+  const bw = Math.min(620, w * 0.72);
+  const bx = cx - bw / 2;
+  const by = h * 0.31;
+  panel(ctx, bx, by, bw, 92, 'MISSION BRIEF');
+  text(ctx, '◆ RECOVER 5 DATA SHARDS at planets, stations & derelicts', cx, by + 56, 14, C.text, 'center');
+  text(ctx, '◈ RETURN TO MERIDIAN ANCHORAGE — mind fuel, hull & the clock', cx, by + 78, 14, C.text, 'center');
+
+  const py = h * 0.52;
   const lines = [
     ['W / \u2191', 'thrust'],
     ['A D / \u2190 \u2192', 'rotate'],
@@ -70,30 +80,31 @@ export function drawTitle(ctx, w, h, info) {
     ['E', 'collect / dock'],
     ['TAB', 'discovery log'],
     ['ESC', 'pause'],
+    ['MOUSE', 'confirm'],
   ];
-  const colW = Math.min(150, w / 6);
+  const colW = Math.min(150, w / 7);
   lines.forEach(([key, desc], i) => {
     const x = cx - (colW * 3.5) + (i % 4) * colW;
-    const y = py + Math.floor(i / 4) * 44;
+    const y = py + Math.floor(i / 4) * 46;
     text(ctx, key, x, y, 14, C.teal);
-    text(ctx, desc, x, y + 18, 11, C.dim);
+    text(ctx, desc, x, y + 19, 12, C.dim);
   });
 
   const owned = UPGRADE_KEYS.filter((k) => info.upgrades[k] > 0);
   if (owned.length) {
-    text(ctx, 'installed upgrades:', cx, py + 116, 12, C.dim, 'center');
+    text(ctx, 'installed upgrades:', cx, py + 128, 12, C.dim, 'center');
     owned.forEach((k, i) => {
-      text(ctx, `${UPGRADES[k].name}${info.upgrades[k] > 1 ? ` x${info.upgrades[k]}` : ''}`, cx - 140 + i * 150, py + 136, 12, C.amber, 'center');
+      text(ctx, `${UPGRADES[k].name}${info.upgrades[k] > 1 ? ` x${info.upgrades[k]}` : ''}`, cx - 140 + i * 150, py + 148, 12, C.amber, 'center');
     });
   }
 
   if (info.deepBest > 0) {
-    text(ctx, `deep survey best: ${info.deepBest}`, cx, py + (owned.length ? 162 : 140), 12, C.violet, 'center');
+    text(ctx, `deep survey best: ${info.deepBest}`, cx, py + (owned.length ? 176 : 152), 12, C.violet, 'center');
   }
 
-  if (blink(info.t)) text(ctx, 'PRESS ENTER OR CLICK TO LAUNCH', cx, h * 0.78, 17, C.text, 'center', 'bold');
-  text(ctx, `seed ${info.seed}`, cx, h * 0.86, 11, C.dim, 'center');
-  text(ctx, 'recover 5 data shards and return to Meridian Anchorage', cx, h * 0.9, 12, C.dim, 'center');
+  if (blink(info.t)) text(ctx, 'PRESS ENTER OR CLICK TO LAUNCH', cx, h * 0.8, 18, C.text, 'center', 'bold');
+  text(ctx, `seed ${info.seed}`, cx, h * 0.88, 11, C.dim, 'center');
+  text(ctx, '20 sectors · 5 sector flavours · every run is a new system', cx, h * 0.92, 12, C.dim, 'center');
 }
 
 /** Pause overlay. */

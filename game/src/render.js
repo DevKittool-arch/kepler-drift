@@ -87,6 +87,13 @@ export function createRenderer(canvas) {
       ctx.fillRect(0, 0, w, h);
     }
 
+    // Subtle vignette: keeps the frame cinematic without touching HUD legibility.
+    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.72);
+    vg.addColorStop(0, 'rgba(2,4,10,0)');
+    vg.addColorStop(1, 'rgba(2,4,10,0.34)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+
     if (screen === 'play' || screen === 'pause' || screen === 'end') drawHUD(ctx, state, w, h, screen);
     if (screen === 'play' || screen === 'pause') drawRadar(ctx, state, w, h);
 
@@ -204,7 +211,7 @@ function drawNebulae(ctx, state, ox, oy) {
       if (nx < -800 || ny < -800 || nx > w + 800 || ny > h + 800) continue;
       const rad = 380 + h1 * 500;
       const g = ctx.createRadialGradient(nx, ny, 0, nx, ny, rad);
-      g.addColorStop(0, `rgba(${rgb},0.10)`);
+      g.addColorStop(0, `rgba(${rgb},0.13)`);
       g.addColorStop(1, `rgba(${rgb},0)`);
       ctx.fillStyle = g;
       ctx.fillRect(nx - rad, ny - rad, rad * 2, rad * 2);
@@ -682,7 +689,7 @@ function drawHUD(ctx, state, w, h, screen) {
   // Vitals.
   bar(ctx, pad + 52, pad, 170, 12, state.fuel / state.maxFuel, state.fuel < state.maxFuel * 0.25 ? C.red : C.cyan, 'FUEL');
   bar(ctx, pad + 52, pad + 22, 170, 12, state.hull / state.maxHull, state.hull < state.maxHull * 0.3 ? C.red : C.teal, 'HULL');
-  text(ctx, `SHARDS  ◆ ${state.shards}/${state.shardsNeeded}`, pad + 52, pad + 56, 13, state.shards >= state.shardsNeeded ? C.teal : C.text);
+  text(ctx, `SHARDS  ◆ ${state.shards}/${state.shardsNeeded}`, pad + 52, pad + 56, 14, state.shards >= state.shardsNeeded ? C.teal : C.text, 'left', 'bold');
   if (state.mode === 'deep') {
     text(ctx, `TIME ${fmtClock(state.t)}   SCORE ${state.score}`, pad + 52, pad + 76, 13, C.violet);
   } else {

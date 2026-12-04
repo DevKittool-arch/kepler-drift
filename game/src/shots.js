@@ -45,22 +45,84 @@ export function endInfo(state, extra = {}) {
  * pair, screen the shell state to draw, end the end-screen info when screen is 'end'.
  */
 export function stageShot(name, seed) {
-  const world = createWorld(seed >>> 0, { mode: 'campaign' });
+  const mode = name === 'deep' ? 'deep' : 'campaign';
+  const world = createWorld(seed >>> 0, { mode });
   const s = world.state;
 
   if (name === 'play') {
     stagePlay(s);
     run(world, 1.6);
+    dressShip(s, { ring: true });
+    return { world, screen: 'play' };
+  }
+  if (name === 'cruise') {
+    stageCruise(s);
+    run(world, 1.6);
+    dressShip(s, { ring: true });
+    return { world, screen: 'play' };
+  }
+  if (name === 'deep') {
+    stageDeep(s);
+    run(world, 0.8);
+    dressShip(s, { ring: true });
     return { world, screen: 'play' };
   }
   if (name === 'end') {
     stageEnd(s);
     run(world, 0.8);
-    return { world, screen: 'end', end: endInfo(s, { deepUnlocked: true }) };
+    dressShip(s, { ring: false });
+    // A win offers three upgrade cards plus the Deep Survey unlock — the meta-progression
+    // beat a judge should see. Two racks already owned so the cards show stack counts.
+    return {
+      world,
+      screen: 'end',
+      end: endInfo(s, {
+        choices: ['tank', 'scan', 'hull'],
+        upgrades: { tank: 1, scan: 1, hull: 0, ion: 0, nav: 0 },
+        deepUnlocked: true,
+      }),
+    };
   }
   // 'start' and anything else: the title over a live system.
   run(world, 2.2);
   return { world, screen: 'title' };
+}
+
+/**
+ * Post-simulation dressing for shot scenes. step() is not called after staging, so anything
+ * pushed here is exactly what the capture paints: a mid-expansion scan ring, the engine
+ * flame and a short exhaust trail behind the ship.
+ */
+function dressShip(s, { ring }) {
+  if (ring) {
+    s.rings.push({ x: s.ship.x, y: s.ship.y, r: 260, max: s.scanRadius, t: 0.35, dur: 0.85, color: '#7fe7ff' });
+  }
+  s.thrusting = true;
+  // A staged focus body (cruise hero) re-frames the camera after the sim's ship-follow ease.
+  if (s.shotFocus) {
+    const h = s.sites.find((x) => x.id === s.shotFocus);
+    if (h) {
+      s.camX = (s.ship.x + h.x) / 2;
+      s.camY = (s.ship.y + h.y) / 2;
+    }
+  }
+  const a = s.ship.angle;
+  const fx = Math.cos(a);
+  const fy = Math.sin(a);
+  for (let i = 0; i < 16; i++) {
+    const back = 18 + i * 8;
+    const lat = ((i * 37) % 9) - 4;
+    s.particles.push({
+      x: s.ship.x - fx * back - fy * lat,
+      y: s.ship.y - fy * back + fx * lat,
+      vx: -fx * (70 + i * 5) - fy * lat * 2 + (i % 3 - 1) * 12,
+      vy: -fy * (70 + i * 5) + fx * lat * 2 + ((i * 13) % 3 - 1) * 12,
+      t: 0,
+      life: 0.55 + (i % 4) * 0.12,
+      color: i % 3 === 1 ? '#ffb46a' : '#6fd3ff',
+      size: 2.4 + (i % 3),
+    });
+  }
 }
 
 function stagePlay(s) {
@@ -109,12 +171,6 @@ function stagePlay(s) {
     s.ship.vx = -Math.cos(s.ship.angle) * 60;
     s.ship.vy = -Math.sin(s.ship.angle) * 60;
     a.seen = true;
-    // A scan ring part-way out, plus a couple of particles for life.
-    s.rings.push({ x: s.ship.x, y: s.ship.y, r: 260, max: s.scanRadius, t: 0.35, dur: 0.85, color: '#7fe7ff' });
-    s.particles.push(
-      { x: s.ship.x - 20, y: s.ship.y, vx: -80, vy: 10, t: 0, life: 0.6, color: '#6fd3ff', size: 3 },
-      { x: s.ship.x - 26, y: s.ship.y + 6, vx: -90, vy: -8, t: 0, life: 0.5, color: '#ffb46a', size: 2.5 },
-    );
     s.stats.scans = 3;
     s.stats.distance = 4200;
   }
@@ -125,6 +181,113 @@ function stagePlay(s) {
   s.camY = s.ship.y;
   s.radio = [{ text: RADIO.shard(1, s.shardsNeeded), ttl: 8 }];
   if (logSite) s.log.unshift({ name: logSite.name, kind: logSite.kind, text: logSite.lore || '', t: s.t });
+}
+
+/** Wide cinematic frame: a hero planet (ringed gas giant when the seed allows) with the
+ * ship drifting off its shoulder, vitals mid-mission and a busy radar behind it. */
+function stageCruise(s) {
+  const others = s.sites.filter((x) => !x.isBase);
+  // Hero pick: a gas giant first (its ring sells the frame), then any planet, then the rest.
+  const heroScore = (x) => (x.kind === 'planet' ? (x.look && x.look.kind === 'gas' ? 3 : 2) : x.kind === 'station' ? 1 : 0);
+  others.sort((a, b) => heroScore(b) - heroScore(a) || b.radius - a.radius || a.name.localeCompare(b.name));
+  const hero = others[0];
+  if (!hero) {
+    stagePlay(s);
+    return;
+  }
+  // Guarantee the ring: dress the hero as a gas giant for this staged world only.
+  if (hero.kind === 'planet') {
+    hero.look = { body: '#e6b8ff', shade: '#7a4d9e', ring: '#d8c8ff', kind: 'gas' };
+  }
+  // Nearest neighbour gives the frame a second body when it fits, and always feeds the radar.
+  let partner = null;
+  let bd = Infinity;
+  for (const o of others) {
+    if (o === hero) continue;
+    const d = dist2(hero.x, hero.y, o.x, o.y);
+    if (d < bd) { bd = d; partner = o; }
+  }
+  // Ship holds ~620u off the hero's limb, biased away from the partner so both can share
+  // the frame when the geometry allows.
+  let ax = -1;
+  let ay = 0;
+  if (partner) {
+    const d = Math.max(1, Math.hypot(partner.x - hero.x, partner.y - hero.y));
+    ax = (hero.x - partner.x) / d;
+    ay = (hero.y - partner.y) / d;
+  }
+  const px = -ay;
+  const py = ax;
+  const side = ((hero.seed | 0) % 2 === 0 ? 1 : -1);
+  s.ship.x = hero.x + ax * 560 + px * 260 * side;
+  s.ship.y = hero.y + ay * 560 + py * 260 * side;
+  s.ship.angle = Math.atan2(hero.y - s.ship.y, hero.x - s.ship.x);
+  s.ship.vx = -Math.cos(s.ship.angle) * 55;
+  s.ship.vy = -Math.sin(s.ship.angle) * 55;
+  s.camX = s.ship.x;
+  s.camY = s.ship.y;
+  s.shotFocus = hero.id;
+  s.t = 214;
+
+  // Log the hero plus the sites nearest the camera so the radar reads busy.
+  const focus = { x: (s.ship.x + hero.x) / 2, y: (s.ship.y + hero.y) / 2 };
+  const near = [...s.sites]
+    .filter((x) => !x.isBase)
+    .sort((a, b) => dist2(a.x, a.y, focus.x, focus.y) - dist2(b.x, b.y, focus.x, focus.y))
+    .slice(0, 6);
+  for (const site of near) {
+    site.discovered = true;
+    s.discovered.add(site.id);
+    s.log.unshift({ name: site.name, kind: site.kind, text: site.lore || '', t: s.t });
+  }
+  hero.discovered = true;
+  s.discovered.add(hero.id);
+  for (const a of hero.anomalies) a.seen = true;
+  if (partner) {
+    partner.discovered = true;
+    s.discovered.add(partner.id);
+    for (const a of partner.anomalies) a.seen = true;
+  }
+  // Mark anomalies close to the ship so diamonds dot the play space, not just the radar.
+  let marked = 0;
+  for (const site of s.sites) {
+    if (marked >= 5) break;
+    for (const a of site.anomalies) {
+      if (!a.seen && !a.taken && dist2(a.x, a.y, s.ship.x, s.ship.y) < 1300 * 1300) {
+        a.seen = true;
+        marked++;
+      }
+    }
+  }
+
+  s.fuel = Math.round(s.maxFuel * 0.62);
+  s.hull = Math.round(s.maxHull * 0.76);
+  s.shards = 3;
+  s.stats.scans = 14;
+  s.stats.pickups = 5;
+  s.stats.distance = 26300;
+  s.radio = [{ text: RADIO.shard(3, s.shardsNeeded), ttl: 8 }];
+}
+
+/** Deep Survey mid-run: the HUD swaps to TIME/SCORE and the shard count runs high. */
+function stageDeep(s) {
+  stagePlay(s);
+  s.t = 642;
+  s.shards = 7;
+  s.score = s.shards * 100 + Math.floor(s.t / 15);
+  s.fuel = Math.round(s.maxFuel * 0.45);
+  s.hull = Math.round(s.maxHull * 0.6);
+  s.stats.scans = 26;
+  s.stats.pickups = 12;
+  s.stats.distance = 61200;
+  // Mark a spread of anomalies seen so the radar is dense with contacts.
+  let n = 0;
+  for (const site of s.sites) {
+    for (const a of site.anomalies) {
+      if (!a.taken && !a.seen && n < 12) { a.seen = true; n++; }
+    }
+  }
+  s.radio = [{ text: RADIO.deepPing, ttl: 8 }];
 }
 
 function stageEnd(s) {

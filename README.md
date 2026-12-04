@@ -18,7 +18,7 @@ node serve.ts          # serves game/ on http://localhost:8080
 ```
 
 Then open http://localhost:8080. `?seed=N` fixes the system layout;
-`?shot=start|play|end&seed=N` stages a deterministic scene for capture
+`?shot=start|play|cruise|deep|end&seed=N` stages a deterministic scene for capture
 (`window.__shotReady` flips true once painted; `window.__game` exposes the state).
 
 ## Controls
