@@ -63,9 +63,9 @@ export function createRenderer(canvas) {
     const ox = clampCam(state.camX - w / 2 + shakeX, w, WORLD_W);
     const oy = clampCam(state.camY - h / 2 + shakeY, h, WORLD_H);
 
-    drawStars(state, ox, oy);
-    drawSectors(state, ox, oy);
-    drawNebulae(state, ox, oy);
+    drawStars(ctx, state, ox, oy);
+    drawSectors(ctx, state, ox, oy);
+    drawNebulae(ctx, state, ox, oy);
 
     ctx.save();
     ctx.translate(-ox, -oy);
@@ -120,7 +120,7 @@ function inView(x, y, r, ox, oy, w, h) {
 
 // ---------------------------------------------------------------- starfield
 
-function drawStars(state, ox, oy) {
+function drawStars(ctx, state, ox, oy) {
   // Three parallax layers. Each star lives on a hashed grid; the camera factor makes nearer
   // layers drift faster. Nothing is allocated per frame beyond the loop itself.
   const layers = [
@@ -171,7 +171,7 @@ function visibleSectors(ox, oy, w, h) {
   return out;
 }
 
-function drawSectors(state, ox, oy) {
+function drawSectors(ctx, state, ox, oy) {
   const w = VIEW_W;
   const h = VIEW_H;
   for (const idx of visibleSectors(ox, oy, w, h)) {
@@ -188,7 +188,7 @@ function drawSectors(state, ox, oy) {
   }
 }
 
-function drawNebulae(state, ox, oy) {
+function drawNebulae(ctx, state, ox, oy) {
   const w = VIEW_W;
   const h = VIEW_H;
   for (const idx of visibleSectors(ox, oy, w, h)) {
